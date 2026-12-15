@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>BIST Gün İçi Panel</title>
+<style>
+:root{--bg:#0f1419;--kart:#1a2129;--kenar:#2a343f;--yazi:#e6edf3;--sol:#8b98a5;--al:#2ea043;--bekle:#d29922;--yok:#6e7681;--kirmizi:#f85149;--mavi:#388bfd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--yazi);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 16px 40px}
+h1{font-size:20px;margin:16px 0 4px}.alt{color:var(--sol);font-size:13px}
+.uyari{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:14px;border:1px solid var(--kenar);background:var(--kart)}
+.uyari.test{border-color:var(--kirmizi);color:#ffb3ad}.uyari.gec{border-color:var(--bekle)}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+button{min-height:52px;border-radius:12px;border:1px solid var(--kenar);background:var(--kart);color:var(--yazi);font:600 15px inherit;font-family:inherit;cursor:pointer}
+button.ana{background:var(--mavi);border-color:var(--mavi)}button:active{opacity:.7}button.kucuk{min-height:40px;padding:0 14px;font-size:14px}
+.kart{background:var(--kart);border:1px solid var(--kenar);border-radius:14px;padding:14px;margin:10px 0}
+.baslik{display:flex;justify-content:space-between;align-items:center;gap:8px}.kod{font-size:18px;font-weight:700}
+.rozet{padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff}
+.AL{background:var(--al)}.BEKLE{background:var(--bekle)}.YOK{background:var(--yok)}
+.izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.izgara div{background:#121920;border-radius:8px;padding:8px}.izgara b{display:block;font-size:12px;color:var(--sol);font-weight:500}
+.sol{color:var(--sol);font-size:14px}.kirmizi{color:var(--kirmizi)}.yesil{color:var(--al)}
+.bar{height:6px;background:#121920;border-radius:4px;margin:6px 0}.bar i{display:block;height:100%;border-radius:4px;background:var(--mavi)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--kenar)}
+#yukleniyor{display:none}
+</style></head><body>
+<h1>BIST Gün İçi Panel</h1>
+<div class="alt">Karar destek aracı • Gerçek emir göndermez • Kâr garantisi vermez</div>
+{% if test_modu %}<div class="uyari test"><b>TEST MODU:</b> Veriler sentetiktir, gerçek piyasayı temsil etmez. Sinyallere güvenmeyin.</div>{% endif %}
+<div class="uyari gec">Veri kaynağı gayriresmi ve <b>gecikmelidir</b>. Aralık: <b>{{ 'Günlük' if interval=='1d' else interval }}</b>. Her sonuçta veri saati gösterilir.</div>
+<div class="btns">
+<button class="ana" onclick="tara()">ANALİZE BAŞLA</button>
+<button onclick="tara()">BIST HİSSELERİNİ TARA</button>
+<button onclick="goster('firsat')">EN İYİ FIRSATLARI GÖSTER</button>
+<button onclick="acikIslemler()">AÇIK İŞLEMLER</button>
+<button onclick="performans()">GÜNLÜK PERFORMANS</button>
+<button onclick="riskAnaliz()">RİSK ANALİZİ</button>
+</div>
+<label class="sol"><input type="checkbox" id="oto" onchange="otoYenile()"> Her 5 dakikada otomatik yenile</label>
+<div id="yukleniyor" class="uyari">Taranıyor… (ilk çalıştırma 30-60 sn sürebilir)</div>
+<div id="cikti"></div>
+<script>
+let SON=null,TMR=null;
+function otoYenile(){clearInterval(TMR);if($('#oto').checked)TMR=setInterval(tara,300000)}
+const $=s=>document.querySelector(s), tl=x=>x==null?'-':Number(x).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function kapsa(h){$('#cikti').innerHTML=h}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function tara(){
+  $('#yukleniyor').style.display='block';
+  try{const r=await fetch('/api/tara',{method:'POST'});SON=await r.json();if(!r.ok)throw new Error('sunucu hatası');goster('firsat')}
+  catch(e){kapsa('<div class="uyari test">Tarama başarısız: '+esc(e.message)+'. Veri kaynağına erişilemiyor olabilir. Sahte veri gösterilmez.</div>')}
+  $('#yukleniyor').style.display='none';
+}
+function kartHtml(r){
+  const c=r.sinyal==='AL'?'AL':r.sinyal==='BEKLE'?'BEKLE':'YOK';
+  let h=`<div class="kart"><div class="baslik"><div><span class="kod">${esc(r.hisse)}</span> <span class="sol">${esc(r.ad)}</span></div><span class="rozet ${c}">${esc(r.sinyal)}</span></div>`;
+  h+=`<div class="sol">Fiyat: ${tl(r.fiyat)} TL • Veri saati: ${esc(r.veri_saati)}</div>`;
+  h+=`<div class="bar"><i style="width:${r.puan}%"></i></div><div class="sol">Sinyal gücü: ${r.puan}/100</div>`;
+  if(r.giris){h+=`<div class="izgara"><div><b>Giriş</b>${tl(r.giris)}</div><div><b>Stop-loss</b><span class="kirmizi">${tl(r.stop)}</span></div><div><b>Hedef 1</b><span class="yesil">${tl(r.hedef1)}</span></div><div><b>Hedef 2</b><span class="yesil">${tl(r.hedef2)}</span></div><div><b>Risk/getiri</b>${esc(r.rr)}</div></div>`;
+    h+=`<div class="sol"><b>Geçerlilik:</b> ${esc(r.gecerlilik)}<br><b>İptal:</b> ${esc(r.gecersiz_olursa)}<br><b>Süre:</b> ${esc(r.bekleme)}</div>`;
+    if(r.sinyal==='AL')h+=`<p><button class="kucuk" onclick="kagida('${esc(r.hisse)}')">Sanal işleme al (paper)</button></p>`}
+  if(r.gerekce.length)h+=`<div class="sol"><b>Gerekçe:</b> ${r.gerekce.map(esc).join('; ')}</div>`;
+  if(r.riskler.length)h+=`<div class="sol kirmizi"><b>Riskler:</b> ${r.riskler.map(esc).join('; ')}</div>`;
+  return h+`<div class="sol"><b>Veri durumu:</b> ${esc(r.veri_durumu)}</div></div>`;
+}
+function goster(mod){
+  if(!SON||!SON.sonuclar){kapsa('<div class="uyari">Önce ANALİZE BAŞLA\'ya basın.</div>');return}
+  const al=SON.sonuclar.filter(r=>r.sinyal==='AL'), bekle=SON.sonuclar.filter(r=>r.sinyal==='BEKLE').slice(0,5);
+  let h=`<div class="uyari"><b>${SON.zaman}</b> • ${esc(SON.kaynak)}<br>${esc(SON.endeks_notu)}<br>Taranan: ${SON.taranan} • AL sinyali: ${SON.al_sayisi}</div>`;
+  if(SON.hatalar.length)h+=`<div class="uyari test">${SON.hatalar.length} hissede veri alınamadı: ${esc(SON.hatalar.slice(0,3).join(' | '))}</div>`;
+  if(!al.length)h+='<div class="kart"><b>Bugün işlem önerilmiyor.</b><br><span class="sol">Koşulları sağlayan fırsat yok. Bazen en doğru karar işlem yapmamaktır.</span></div>';
+  h+=al.map(kartHtml).join('');
+  if(bekle.length)h+='<h3>İzleme listesi (BEKLE)</h3>'+bekle.map(kartHtml).join('');
+  kapsa(h);
+}
+async function kagida(h){const r=await fetch('/api/paper/ac',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hisse:h})});const j=await r.json();alert(r.ok?'Sanal işlem açıldı #'+j.id:j.hata)}
+async function acikIslemler(){
+  const j=await (await fetch('/api/acik')).json();
+  if(!j.acik.length){kapsa('<div class="kart">Açık sanal işlem yok.</div>');return}
+  kapsa(j.acik.map(x=>`<div class="kart"><b>${esc(x.hisse)}</b> • ${x.adet} adet • Giriş ${tl(x.giris)}<div class="sol">Stop ${tl(x.stop)} • H1 ${tl(x.hedef1)} • H2 ${tl(x.hedef2)} • Açılış ${esc(x.acilis)}</div><p><button class="kucuk" onclick="kapat(${x.id})">Kapat (fiyat gir)</button></p></div>`).join(''));
+}
+async function kapat(id){const f=prompt('Çıkış fiyatı (TL):');if(!f)return;const r=await fetch('/api/paper/kapat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,cikis:Number(f.replace(',','.'))})});const j=await r.json();if(!r.ok)alert(j.hata);acikIslemler()}
+async function performans(){
+  const j=await (await fetch('/api/performans')).json(),p=j.perf;
+  let h=`<div class="kart"><b>Sanal işlem performansı</b><div class="izgara"><div><b>Bugün net</b>${tl(p.bugun_pnl)} TL</div><div><b>Bugün işlem</b>${p.bugun_islem}</div><div><b>Toplam net</b>${tl(p.toplam_pnl)} TL</div><div><b>İşlem sayısı</b>${p.toplam_islem}</div><div><b>Kazanma oranı</b>${p.kazanma??'-'}%</div><div><b>Profit Factor</b>${p.pf??'-'}</div></div>`;
+  if(!p.yeterli_ornek)h+='<div class="sol kirmizi">Örnek küçük (&lt;100 işlem): bu sonuçlardan başarı veya başarısızlık çıkarılamaz.</div>';
+  kapsa(h+'</div>');
+}
+async function riskAnaliz(){
+  const j=await (await fetch('/api/risk')).json(),a=j.ayar,d=j.durum;
+  kapsa(`<div class="kart"><b>Risk ayarları (varsayım)</b><table>
+  <tr><td>Sanal sermaye</td><td>${tl(a.sermaye)} TL</td></tr><tr><td>İşlem başı risk</td><td>%${a.islem_basi_risk_pct}</td></tr>
+  <tr><td>Tek pozisyon üst sınırı</td><td>%${a.maks_pozisyon_pct}</td></tr><tr><td>Günlük zarar limiti</td><td>%${a.gunluk_limit_pct} (${tl(d.limit_tl)} TL)</td></tr>
+  <tr><td>Üst üste kayıp limiti</td><td>${a.ust_uste}</td></tr><tr><td>Min. risk/getiri</td><td>1:${a.min_rr}</td></tr>
+  <tr><td>Komisyon + kayma (taraf)</td><td>%${a.komisyon_pct} + %${a.kayma_pct}</td></tr><tr><td>Tur (al-sat) maliyeti</td><td><b>%${a.tur_maliyet_pct.toFixed(2)}</b></td></tr></table></div>
+  <div class="kart"><b>Bugünkü durum</b><div class="${d.limit_asildi||d.ardisik_asildi?'kirmizi':'yesil'}">${d.limit_asildi?'GÜNLÜK ZARAR LİMİTİ AŞILDI: yeni işlem açmayın':d.ardisik_asildi?'ÜST ÜSTE KAYIP LİMİTİ: yeni işlem açmayın':'Limitler içinde'}</div>
+  <div class="sol">Bugün net: ${tl(d.bugun_pnl)} TL • Ardışık kayıp: ${d.ardisik_kayip} • Açık sanal işlem: ${j.acik_sayisi}</div></div>
+  <div class="kart sol">Tavan/taban (±%10) sınırına %1,5'ten yakın hisselerde, düşük likiditede ve BIST 100 EMA21 altındayken sinyal üretilmez. Komisyonunuz farklıysa config.py'de değiştirin.</div>`);
+}
+</script></body></html>
