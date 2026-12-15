@@ -3,7 +3,7 @@ from flask import Flask, jsonify, render_template, request
 import scanner, store
 from config import CFG, EVREN
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=".")
 _son, _kilit = {}, threading.Lock()
 TEST_MODU = os.environ.get("BOT_TEST") == "1"
 
