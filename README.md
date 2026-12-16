@@ -3,7 +3,7 @@
 Karar destek paneli. **Gerçek emir göndermez.** Kâr garantisi vermez.
 
 ## Ne yapar
-- 28 hisselik evreni tarar, BIST 100 yönünü kontrol eder, AL / BEKLE / İŞLEM YAPMA üretir.
+- `hisseler.txt` içindeki tüm hisseleri (~550) iki aşamada tarar (günlük likidite elemesi, sonra en likit 120 hisse için 15 dk analiz), BIST 100 yönünü kontrol eder, AL / BEKLE / İŞLEM YAPMA üretir.
 - Giriş, stop, 2 hedef, maliyet sonrası risk/getiri, sinyal gücü, veri saati ve veri durumu gösterir.
 - Sanal (paper) işlem, günlük performans, risk analizi. Günlük zarar limiti ve 3 üst üste kayıp koruması.
 
@@ -24,3 +24,6 @@ Not: ücretsiz planda uyku modu vardır, ilk açılış ~1 dk sürer; paper.db y
 
 ## Ayarlar
 `config.py`: sermaye, risk %, limitler, komisyon/kayma (kendi kurumuna göre güncelle), evren listesi (endeks içeriği doğrulanmalı).
+
+## Hisse listesi
+`hisseler.txt` hafızadan derlenmiştir, resmi liste değildir. Güncel liste için KAP'tan (Şirketler) kontrol et; kod ekle/sil.

@@ -36,3 +36,20 @@ EVREN = {
     "MGROS": "Migros", "ARCLK": "Arçelik", "VESTL": "Vestel", "DOHOL": "Doğan Holding",
 }
 ENDEKS_SEMBOL = "XU100"
+
+
+def evren_yukle() -> dict:
+    """hisseler.txt'den okur (boşluk/satır ayracı, # yorum, 'KOD;Ad'). Dosya yoksa küçük örnek listeye döner."""
+    import os
+    yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hisseler.txt")
+    if not os.path.exists(yol):
+        return dict(EVREN)
+    out = {}
+    for satir in open(yol, encoding="utf-8"):
+        satir = satir.split("#", 1)[0].strip()
+        for parca in satir.split():
+            kod, _, ad = parca.partition(";")
+            kod = kod.strip().upper()
+            if kod and kod.isalnum():
+                out[kod] = ad or EVREN.get(kod, kod)
+    return out or dict(EVREN)

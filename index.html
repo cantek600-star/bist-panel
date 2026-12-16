@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;t
 <button onclick="riskAnaliz()">RİSK ANALİZİ</button>
 </div>
 <label class="sol"><input type="checkbox" id="oto" onchange="otoYenile()"> Her 5 dakikada otomatik yenile</label>
-<div id="yukleniyor" class="uyari">Taranıyor… (ilk çalıştırma 30-60 sn sürebilir)</div>
+<div id="yukleniyor" class="uyari">Taranıyor…</div>
 <div id="cikti"></div>
 <script>
 let SON=null,TMR=null;
@@ -44,9 +44,18 @@ const $=s=>document.querySelector(s), tl=x=>x==null?'-':Number(x).toLocaleString
 function kapsa(h){$('#cikti').innerHTML=h}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function tara(){
-  $('#yukleniyor').style.display='block';
-  try{const r=await fetch('/api/tara',{method:'POST'});SON=await r.json();if(!r.ok)throw new Error('sunucu hatası');goster('firsat')}
-  catch(e){kapsa('<div class="uyari test">Tarama başarısız: '+esc(e.message)+'. Veri kaynağına erişilemiyor olabilir. Sahte veri gösterilmez.</div>')}
+  $('#yukleniyor').style.display='block';$('#yukleniyor').innerHTML='Başlatılıyor…';
+  try{
+    await fetch('/api/tara',{method:'POST'});
+    while(true){
+      const d=await (await fetch('/api/durum')).json();
+      if(d.durum==='bitti'){SON=d.sonuc;goster('firsat');break}
+      if(d.durum==='hata')throw new Error(d.hata);
+      const y=d.toplam?Math.round(100*d.tamam/d.toplam):0;
+      $('#yukleniyor').innerHTML=`<b>${esc(d.asama)}</b><br>${d.tamam}/${d.toplam}<div class="bar"><i style="width:${y}%"></i></div>`;
+      await new Promise(r=>setTimeout(r,2000));
+    }
+  }catch(e){kapsa('<div class="uyari test">Tarama başarısız: '+esc(e.message)+'. Veri kaynağına erişilemiyor olabilir. Sahte veri gösterilmez.</div>')}
   $('#yukleniyor').style.display='none';
 }
 function kartHtml(r){
@@ -64,7 +73,8 @@ function kartHtml(r){
 function goster(mod){
   if(!SON||!SON.sonuclar){kapsa('<div class="uyari">Önce ANALİZE BAŞLA\'ya basın.</div>');return}
   const al=SON.sonuclar.filter(r=>r.sinyal==='AL'), bekle=SON.sonuclar.filter(r=>r.sinyal==='BEKLE').slice(0,5);
-  let h=`<div class="uyari"><b>${SON.zaman}</b> • ${esc(SON.kaynak)}<br>${esc(SON.endeks_notu)}<br>Taranan: ${SON.taranan} • AL sinyali: ${SON.al_sayisi}</div>`;
+  let h=`<div class="uyari"><b>${SON.zaman}</b> • ${esc(SON.kaynak)}<br>${esc(SON.endeks_notu)}<br>Evren: ${SON.ozet.evren} • Veri alınan: ${SON.ozet.veri_alinan} • Likit: ${SON.ozet.likit} • Detaylı analiz: ${SON.ozet.detay}<br>AL: <b>${SON.al_sayisi}</b> • BEKLE: ${SON.bekle_sayisi}</div>`;
+  if(SON.ozet.likit>SON.ozet.detay)h+=`<div class="uyari">En likit ${SON.ozet.detay_siniri} hisse detaylı incelendi (${SON.ozet.likit-SON.ozet.detay} hisse sınır dışında kaldı).</div>`;
   if(SON.hatalar.length)h+=`<div class="uyari test">${SON.hatalar.length} hissede veri alınamadı: ${esc(SON.hatalar.slice(0,3).join(' | '))}</div>`;
   if(!al.length)h+='<div class="kart"><b>Bugün işlem önerilmiyor.</b><br><span class="sol">Koşulları sağlayan fırsat yok. Bazen en doğru karar işlem yapmamaktır.</span></div>';
   h+=al.map(kartHtml).join('');

@@ -3,7 +3,8 @@ from flask import Flask, jsonify, render_template, request
 import scanner, store
 from config import CFG, EVREN
 
-app = Flask(__name__, template_folder=".")
+_dir = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, template_folder="templates" if os.path.isdir(os.path.join(_dir, "templates")) else ".")
 _son, _kilit = {}, threading.Lock()
 TEST_MODU = os.environ.get("BOT_TEST") == "1"
 
@@ -15,14 +16,14 @@ def index():
 
 @app.post("/api/tara")
 def tara():
-    with _kilit:
-        _son.clear(); _son.update(scanner.tara())
-    return jsonify(_son)
+    return jsonify({"basladi": scanner.baslat()})
 
 
-@app.get("/api/son")
-def son():
-    return jsonify(_son or {"bos": True})
+@app.get("/api/durum")
+def durum():
+    j = scanner.JOB
+    return jsonify({"durum": j["durum"], "asama": j["asama"], "tamam": j["tamam"], "toplam": j["toplam"],
+                    "hata": j["hata"], "sonuc": j["sonuc"] if j["durum"] == "bitti" else None})
 
 
 @app.get("/api/acik")
@@ -33,7 +34,7 @@ def acik():
 @app.post("/api/paper/ac")
 def paper_ac():
     h = (request.json or {}).get("hisse")
-    r = next((x for x in _son.get("sonuclar", []) if x["hisse"] == h and x["sinyal"] == "AL"), None)
+    r = next((x for x in (scanner.JOB["sonuc"] or {}).get("sonuclar", []) if x["hisse"] == h and x["sinyal"] == "AL"), None)
     if not r:
         return jsonify({"hata": "Bu hisse için güncel bir AL sinyali yok. Önce tarama yapın."}), 400
     try:

@@ -45,16 +45,22 @@ class YahooKaynak:
     ad = "Yahoo Finance (gecikmeli, gayriresmi)"
     URL = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}.IS"
 
-    def __init__(self, ttl: int = 60):
+    def __init__(self, ttl: int = 120):
         self.ttl, self._cache = ttl, {}
 
     def bars(self, sembol: str, interval: str = "15m", rng: str = "30d") -> pd.DataFrame:
         key = (sembol, interval, rng)
         hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < self.ttl:
+        ttl = 3600 if interval == "1d" else self.ttl      # günlük barlar sık değişmez
+        if hit and time.time() - hit[0] < ttl:
             return hit[1]
-        r = requests.get(self.URL.format(sym=sembol), params={"interval": interval, "range": rng},
-                         headers=UA, timeout=15)
+        for deneme in range(3):                            # 429/5xx için kısa bekleyip yeniden dene
+            r = requests.get(self.URL.format(sym=sembol), params={"interval": interval, "range": rng},
+                             headers=UA, timeout=15)
+            if r.status_code in (429, 500, 502, 503) and deneme < 2:
+                time.sleep(1.5 * (deneme + 1))
+                continue
+            break
         r.raise_for_status()
         res = r.json()["chart"]["result"]
         if not res:
